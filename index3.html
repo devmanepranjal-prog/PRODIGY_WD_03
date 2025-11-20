@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic-Tac-Toe Game</title>
+    <!-- Load Tailwind CSS --><script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Google Font (Inter) --><link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Configure Tailwind with custom yellow theme --><script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'yellow-lightest': '#FFFBEB', // Very light yellow for background
+                        'yellow-light': '#FCD34D',    // Lighter yellow
+                        'yellow-normal': '#FBBF24',   // Standard yellow
+                        'yellow-dark': '#F59E0B',     // Darker yellow for accents
+                        'yellow-darkest': '#B45309',  // Deepest yellow/orange for text
+                    },
+                    fontFamily: {
+                        'sans': ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #FFFBEB 0%, #FCD34D 100%); /* Full page gradient */
+        }
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            width: 100%;
+            max-width: 400px; /* Limit board size */
+            aspect-ratio: 1 / 1; /* Keep it square */
+            border: 4px solid #F59E0B; /* yellow-dark */
+            border-radius: 0.5rem;
+            overflow: hidden;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .cell {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4rem; /* Larger for X/O */
+            font-weight: 700;
+            cursor: pointer;
+            border: 2px solid #FCD34D; /* yellow-light */
+            transition: background-color 0.2s ease-in-out;
+            color: #B45309; /* yellow-darkest */
+        }
+        .cell:hover:not(.occupied) {
+            background-color: #FCD34D; /* yellow-light */
+        }
+        .cell:nth-child(3n) { border-right: none; }
+        .cell:nth-child(3n+1) { border-left: none; }
+        .cell:nth-child(n+7) { border-bottom: none; }
+        .cell:nth-child(-n+3) { border-top: none; }
+
+        .cell.win {
+            background-color: #F59E0B; /* yellow-dark */
+            color: white;
+        }
+
+        /* Responsive font size for cells */
+        @media (max-width: 640px) {
+            .cell {
+                font-size: 3rem;
+            }
+        }
+        @media (max-width: 400px) {
+            .cell {
+                font-size: 2.5rem;
+            }
+        }
+    </style>
+</head>
+<body class="font-sans min-h-screen flex flex-col items-center justify-center p-4 text-yellow-darkest">
+
+    <div class="bg-white/80 backdrop-blur-sm rounded-xl shadow-2xl p-6 md:p-8 w-full max-w-lg text-center">
+        <h1 class="text-4xl md:text-5xl font-bold mb-6 text-yellow-darkest">Tic-Tac-Toe</h1>
+
+        <!-- Game Mode Selection -->
+        <div class="flex flex-col gap-4 mb-6">
+            <button id="mode-pvp" class="w-full px-6 py-2 rounded-lg font-semibold transition bg-yellow-normal text-white hover:bg-yellow-dark" data-mode="pvp">
+                Player vs Player
+            </button>
+            <!-- AI Difficulty Selection -->
+            <div class="flex justify-center gap-2 rounded-lg bg-yellow-light p-1">
+                <button id="mode-pvc-easy" class="px-3 py-1.5 rounded-md text-sm font-semibold text-yellow-darkest transition w-full" data-mode="pvc-easy">
+                    AI (Easy)
+                </button>
+                <button id="mode-pvc-medium" class="px-3 py-1.5 rounded-md text-sm font-semibold text-yellow-darkest transition w-full" data-mode="pvc-medium">
+                    AI (Medium)
+                </button>
+                <button id="mode-pvc-hard" class="px-3 py-1.5 rounded-md text-sm font-semibold text-yellow-darkest transition w-full" data-mode="pvc-hard">
+                    AI (Hard)
+                </button>
+            </div>
+        </div>
+
+        <!-- Game Status Display --><div id="game-status" class="text-2xl font-semibold mb-6"></div>
+
+        <!-- Game Board --><div id="game-board" class="game-board mx-auto">
+            <div class="cell" data-cell-index="0"></div>
+            <div class="cell" data-cell-index="1"></div>
+            <div class="cell" data-cell-index="2"></div>
+            <div class="cell" data-cell-index="3"></div>
+            <div class="cell" data-cell-index="4"></div>
+            <div class="cell" data-cell-index="5"></div>
+            <div class="cell" data-cell-index="6"></div>
+            <div class="cell" data-cell-index="7"></div>
+            <div class="cell" data-cell-index="8"></div>
+        </div>
+
+        <!-- Reset Button --><button id="reset-button" class="mt-8 px-8 py-3 rounded-lg font-bold text-xl transition bg-yellow-dark text-white hover:bg-yellow-darkest">
+            Reset Game
+        </button>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const cells = document.querySelectorAll('.cell');
+            const gameStatus = document.getElementById('game-status');
+            const resetButton = document.getElementById('reset-button');
+            const modePVPButton = document.getElementById('mode-pvp');
+            // New AI Mode Buttons
+            const modePVCEasyButton = document.getElementById('mode-pvc-easy');
+            const modePVCMediumButton = document.getElementById('mode-pvc-medium');
+            const modePVCHardButton = document.getElementById('mode-pvc-hard');
+            const modeButtons = [modePVPButton, modePVCEasyButton, modePVCMediumButton, modePVCHardButton];
+
+            let board = ['', '', '', '', '', '', '', '', ''];
+            let currentPlayer = 'X';
+            let gameActive = true;
+            let gameMode = 'pvp'; // 'pvp', 'pvc-easy', 'pvc-medium', 'pvc-hard'
+
+            const winningConditions = [
+                [0, 1, 2], [3, 4, 5], [6, 7, 8], // Rows
+                [0, 3, 6], [1, 4, 7], [2, 5, 8], // Columns
+                [0, 4, 8], [2, 4, 6]             // Diagonals
+            ];
+
+            // --- Helper Functions ---
+            const checkWin = (board, player) => {
+                for (const condition of winningConditions) {
+                    if (condition.every(index => board[index] === player)) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+
+            const getAvailableMoves = (board) => {
+                return board
+                    .map((val, index) => val === '' ? index : null)
+                    .filter(val => val !== null);
+            };
+            // --- End Helper Functions ---
+
+
+            const handleResultValidation = () => {
+                let roundWon = false;
+                for (let i = 0; i < winningConditions.length; i++) {
+                    const winCondition = winningConditions[i];
+                    const a = board[winCondition[0]];
+                    const b = board[winCondition[1]];
+                    const c = board[winCondition[2]];
+                    if (a === '' || b === '' || c === '') {
+                        continue;
+                    }
+                    if (a === b && b === c) {
+                        roundWon = true;
+                        // Highlight winning cells
+                        winCondition.forEach(index => {
+                            cells[index].classList.add('win');
+                        });
+                        break;
+                    }
+                }
+
+                if (roundWon) {
+                    gameStatus.innerHTML = `Player ${currentPlayer} has won!`;
+                    gameActive = false;
+                    return;
+                }
+
+                const roundDraw = !board.includes('');
+                if (roundDraw) {
+                    gameStatus.innerHTML = `Game ended in a draw!`;
+                    gameActive = false;
+                    return;
+                }
+
+                changePlayer();
+            };
+
+            const changePlayer = () => {
+                currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+                if (gameActive) {
+                    gameStatus.innerHTML = `It's Player ${currentPlayer}'s turn`;
+                }
+                
+                // If it's AI's turn, make a move
+                if (gameMode.startsWith('pvc') && currentPlayer === 'O' && gameActive) {
+                    setTimeout(handleAIChoice, 500); // Delay AI move for better UX
+                }
+            };
+
+            const userAction = (cell, index) => {
+                if (gameActive && board[index] === '') {
+                    board[index] = currentPlayer;
+                    cell.innerHTML = currentPlayer;
+                    cell.classList.add('occupied'); // Mark as occupied
+                    handleResultValidation();
+                }
+            };
+
+            // --- AI Logic ---
+
+            const handleAIChoice = () => {
+                // Disable board during AI's turn
+                document.getElementById('game-board').style.pointerEvents = 'none';
+
+                switch (gameMode) {
+                    case 'pvc-easy':
+                        aiEasy();
+                        break;
+                    case 'pvc-medium':
+                        aiMedium();
+                        break;
+                    case 'pvc-hard':
+                        aiHard();
+                        break;
+                    default:
+                        aiEasy(); // Fallback
+                }
+                
+                // Re-enable board
+                document.getElementById('game-board').style.pointerEvents = 'auto';
+            };
+
+            // AI (Easy): Picks a random available spot
+            const aiEasy = () => {
+                const availableMoves = getAvailableMoves(board);
+                if (availableMoves.length > 0) {
+                    const randomIndex = Math.floor(Math.random() * availableMoves.length);
+                    const chosenIndex = availableMoves[randomIndex];
+                    userAction(cells[chosenIndex], chosenIndex);
+                }
+            };
+
+            // AI (Medium): Tries to win, then tries to block, then picks a good spot
+            const aiMedium = () => {
+                const humanPlayer = 'X';
+                const aiPlayer = 'O';
+                const availableMoves = getAvailableMoves(board);
+
+                // 1. Check for AI winning move
+                for (const move of availableMoves) {
+                    board[move] = aiPlayer;
+                    if (checkWin(board, aiPlayer)) {
+                        userAction(cells[move], move);
+                        return;
+                    }
+                    board[move] = ''; // Undo
+                }
+
+                // 2. Check for Player winning move (and block)
+                for (const move of availableMoves) {
+                    board[move] = humanPlayer;
+                    if (checkWin(board, humanPlayer)) {
+                        board[move] = ''; // Undo check
+                        userAction(cells[move], move); // Make block
+                        return;
+                    }
+                    board[move] = ''; // Undo
+                }
+
+                // 3. Take center if available
+                if (availableMoves.includes(4)) {
+                    userAction(cells[4], 4);
+                    return;
+                }
+
+                // 4. Take a random corner
+                const corners = [0, 2, 6, 8].filter(c => availableMoves.includes(c));
+                if (corners.length > 0) {
+                    const randomCorner = corners[Math.floor(Math.random() * corners.length)];
+                    userAction(cells[randomCorner], randomCorner);
+                    return;
+                }
+
+                // 5. Take a random move (fallback)
+                aiEasy();
+            };
+
+            // AI (Hard): Unbeatable Minimax Algorithm
+            const aiHard = () => {
+                let bestScore = -Infinity;
+                let bestMove;
+                const aiPlayer = 'O';
+
+                for (const move of getAvailableMoves(board)) {
+                    board[move] = aiPlayer;
+                    let score = minimax(board, false); // Find score for this move
+                    board[move] = ''; // Undo
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestMove = move;
+                    }
+                }
+                userAction(cells[bestMove], bestMove);
+            };
+
+            const minimax = (newBoard, isMaximizing) => {
+                const humanPlayer = 'X';
+                const aiPlayer = 'O';
+
+                // Check for terminal states
+                if (checkWin(newBoard, humanPlayer)) return -10;
+                if (checkWin(newBoard, aiPlayer)) return 10;
+                if (getAvailableMoves(newBoard).length === 0) return 0;
+
+                if (isMaximizing) { // AI's turn
+                    let bestScore = -Infinity;
+                    for (const move of getAvailableMoves(newBoard)) {
+                        newBoard[move] = aiPlayer;
+                        bestScore = Math.max(bestScore, minimax(newBoard, false));
+                        newBoard[move] = ''; // Undo
+                    }
+                    return bestScore;
+                } else { // Human's turn
+                    let bestScore = Infinity;
+                    for (const move of getAvailableMoves(newBoard)) {
+                        newBoard[move] = humanPlayer;
+                        bestScore = Math.min(bestScore, minimax(newBoard, true));
+                        newBoard[move] = ''; // Undo
+                    }
+                    return bestScore;
+                }
+            };
+            // --- End AI Logic ---
+
+
+            const resetGame = () => {
+                board = ['', '', '', '', '', '', '', '', ''];
+                currentPlayer = 'X';
+                gameActive = true;
+                gameStatus.innerHTML = `It's Player ${currentPlayer}'s turn`;
+                cells.forEach(cell => {
+                    cell.innerHTML = '';
+                    cell.classList.remove('win', 'occupied');
+                });
+                
+                // If starting a new AI game and it's AI's turn
+                if (gameMode.startsWith('pvc') && currentPlayer === 'O') {
+                    setTimeout(handleAIChoice, 500);
+                }
+            };
+
+            const setGameMode = (mode) => {
+                gameMode = mode;
+                
+                // Reset all button styles
+                modeButtons.forEach(button => {
+                    button.classList.remove('bg-yellow-normal', 'text-white');
+                    button.classList.add('text-yellow-darkest');
+                    if (button.id === 'mode-pvp') {
+                        button.classList.add('bg-yellow-light', 'hover:bg-yellow-dark');
+                    }
+                });
+
+                // Set active style for the clicked button
+                const activeButton = modeButtons.find(btn => btn.dataset.mode === mode);
+                if (activeButton) {
+                    activeButton.classList.add('bg-yellow-normal', 'text-white');
+                    activeButton.classList.remove('text-yellow-darkest');
+                    if (activeButton.id === 'mode-pvp') {
+                        activeButton.classList.remove('bg-yellow-light');
+                    }
+                }
+                
+                resetGame();
+            };
+
+            cells.forEach((cell, index) => {
+                cell.addEventListener('click', () => userAction(cell, index));
+            });
+
+            resetButton.addEventListener('click', resetGame);
+            modePVPButton.addEventListener('click', () => setGameMode('pvp'));
+            modePVCEasyButton.addEventListener('click', () => setGameMode('pvc-easy'));
+            modePVCMediumButton.addEventListener('click', () => setGameMode('pvc-medium'));
+            modePVCHardButton.addEventListener('click', () => setGameMode('pvc-hard'));
+
+            // Initial setup
+            setGameMode('pvp'); // Default to PvP
+            resetGame();
+        });
+    </script>
+</body>
+</html>
